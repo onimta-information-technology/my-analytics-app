@@ -5,6 +5,7 @@ import 'package:ballys_reservation_app/components/group_avatar.dart';
 import 'package:ballys_reservation_app/components/user_avatar.dart';
 import 'package:ballys_reservation_app/components/group_details_sheet.dart';
 import 'package:ballys_reservation_app/components/notification_banner.dart';
+import 'package:ballys_reservation_app/components/snowfall_background.dart';
 import 'package:ballys_reservation_app/data/services/call_api_service.dart';
 import 'package:ballys_reservation_app/data/services/call_manager.dart';
 import 'package:ballys_reservation_app/data/services/firebase_api_service.dart';
@@ -2224,15 +2225,17 @@ if (message.data['msg_type'] == '35') {
             children: [
               const NotificationBanner(),
               Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildChatList(0, fontSettings),
-                    _buildChatList(1, fontSettings),
-                    _buildGroupList(fontSettings),
-                    _buildChatList(3, fontSettings),
-                    _buildChatList(_rewardsTabIndex, fontSettings),
-                  ],
+                child: SnowfallBackground(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildChatList(0, fontSettings),
+                      _buildChatList(1, fontSettings),
+                      _buildGroupList(fontSettings),
+                      _buildChatList(3, fontSettings),
+                      _buildChatList(_rewardsTabIndex, fontSettings),
+                    ],
+                  ),
                 ),
               ),
               if (_errorMessage != null && _contacts.isNotEmpty)

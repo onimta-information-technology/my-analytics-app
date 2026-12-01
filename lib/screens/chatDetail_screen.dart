@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:ballys_reservation_app/components/badge_service.dart';
 import 'package:ballys_reservation_app/components/chat_wallpaper.dart';
+import 'package:ballys_reservation_app/components/snowfall_background.dart';
 import 'package:ballys_reservation_app/components/forward_message_sheet.dart';
 import 'package:ballys_reservation_app/components/group_details_sheet.dart';
 import 'package:ballys_reservation_app/components/voice_message_bubble.dart';
@@ -6811,97 +6812,99 @@ class _IndividualChatScreenState extends ConsumerState<IndividualChatScreen>
                       onTap: () =>
                           FocusManager.instance.primaryFocus?.unfocus(),
                       child: ChatWallpaper(
-                        child: _messages.isEmpty && _othersTyping.isEmpty
-                            ? Center(
-                                child: Text(
-                                  'No messages yet',
-                                  style: TextStyle(
-                                    color: ChatColors.textHint,
-                                    fontSize: fontSettings.fontSize,
-                                  ),
-                                ),
-                              )
-                            : Stack(
-                                children: [
-                                  ListView.builder(
-                                    controller: _scrollController,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 8,
+                        child: SnowfallBackground(
+                          child: _messages.isEmpty && _othersTyping.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'No messages yet',
+                                    style: TextStyle(
+                                      color: ChatColors.textHint,
+                                      fontSize: fontSettings.fontSize,
                                     ),
-                                    reverse: true,
-                                    itemCount:
-                                        _messages.length +
-                                        (_hasMoreOlder ? 1 : 0) +
-                                        (_othersTyping.isEmpty ? 0 : 1),
-                                    itemBuilder: (ctx, index) {
-                                      // Reversed list, so row 0 sits at the
-                                      // bottom: the typing bubble belongs
-                                      // under the newest message.
-                                      if (_othersTyping.isNotEmpty) {
-                                        if (index == 0) {
-                                          return _buildTypingBubbles(
-                                            fontSettings,
-                                          );
+                                  ),
+                                )
+                              : Stack(
+                                  children: [
+                                    ListView.builder(
+                                      controller: _scrollController,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      reverse: true,
+                                      itemCount:
+                                          _messages.length +
+                                          (_hasMoreOlder ? 1 : 0) +
+                                          (_othersTyping.isEmpty ? 0 : 1),
+                                      itemBuilder: (ctx, index) {
+                                        // Reversed list, so row 0 sits at the
+                                        // bottom: the typing bubble belongs
+                                        // under the newest message.
+                                        if (_othersTyping.isNotEmpty) {
+                                          if (index == 0) {
+                                            return _buildTypingBubbles(
+                                              fontSettings,
+                                            );
+                                          }
+                                          index -= 1;
                                         }
-                                        index -= 1;
-                                      }
-                                      // The last row is the top of the
-                                      // conversation, where the page before it
-                                      // is fetched.
-                                      if (index >= _messages.length) {
-                                        return _buildOlderMessagesLoader();
-                                      }
-                                      final ri = _messages.length - 1 - index;
-                                      final msg = _messages[ri];
-                                      return Column(
+                                        // The last row is the top of the
+                                        // conversation, where the page before it
+                                        // is fetched.
+                                        if (index >= _messages.length) {
+                                          return _buildOlderMessagesLoader();
+                                        }
+                                        final ri = _messages.length - 1 - index;
+                                        final msg = _messages[ri];
+                                        return Column(
+                                          children: [
+                                            if (_shouldShowDateSeparator(ri))
+                                              _buildDateSeparator(
+                                                msg.timestamp,
+                                                fontSettings,
+                                              ),
+                                            // Keyed so a mention can be scrolled to.
+                                            KeyedSubtree(
+                                              key: _keyForMessage(msg.id),
+                                              child: _buildMessage(
+                                                msg,
+                                                fontSettings,
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                    Positioned(
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
                                         children: [
-                                          if (_shouldShowDateSeparator(ri))
-                                            _buildDateSeparator(
-                                              msg.timestamp,
-                                              fontSettings,
+                                          if (_reachableMentions.isNotEmpty &&
+                                              !_isSearching)
+                                            _buildMentionJumpButton(fontSettings),
+                                          AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 200,
                                             ),
-                                          // Keyed so a mention can be scrolled to.
-                                          KeyedSubtree(
-                                            key: _keyForMessage(msg.id),
-                                            child: _buildMessage(
-                                              msg,
-                                              fontSettings,
-                                            ),
+                                            transitionBuilder:
+                                                (child, animation) =>
+                                                    ScaleTransition(
+                                                      scale: animation,
+                                                      child: child,
+                                                    ),
+                                            child: _showScrollToBottom
+                                                ? _buildScrollToBottomButton()
+                                                : const SizedBox.shrink(),
                                           ),
                                         ],
-                                      );
-                                    },
-                                  ),
-                                  Positioned(
-                                    right: 0,
-                                    bottom: 0,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        if (_reachableMentions.isNotEmpty &&
-                                            !_isSearching)
-                                          _buildMentionJumpButton(fontSettings),
-                                        AnimatedSwitcher(
-                                          duration: const Duration(
-                                            milliseconds: 200,
-                                          ),
-                                          transitionBuilder:
-                                              (child, animation) =>
-                                                  ScaleTransition(
-                                                    scale: animation,
-                                                    child: child,
-                                                  ),
-                                          child: _showScrollToBottom
-                                              ? _buildScrollToBottomButton()
-                                              : const SizedBox.shrink(),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                        ),
                       ),
                     ),
                   ),

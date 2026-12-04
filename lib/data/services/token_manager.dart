@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:ballys_reservation_app/core/exceptions.dart';
+import 'package:ballys_reservation_app/data/services/crm_request_signer.dart';
 import 'package:ballys_reservation_app/utils/storage_util.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +20,12 @@ class TokenManager {
   static Future<String?>? _inFlight;
 
   static const _accessTokenKey = 'access_token';
+
+  /// JSON body of the `/Login` request that issues API tokens.
+  static String get loginBody => jsonEncode({
+        'UserName': 'BaLlY\$#Crm619',
+        'PassWord': 'cRm_0987_@bL',
+      });
 
   TokenManager(this._storage);
 
@@ -55,20 +62,42 @@ class TokenManager {
     // The device config is gone — the splash re-fetches it on next launch.
     if (baseUrl.isEmpty) throw MissingApiUrlException();
 
+    final uri = Uri.parse('$baseUrl/Login');
+    // Encoded once: the Ballys Colombo signature hashes these exact bytes.
+    final body = loginBody;
+
     final http.Response response;
     try {
       response = await http.post(
-        Uri.parse('$baseUrl/Login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'UserName': 'BaLlY\$#Crm619',
-          'PassWord': 'cRm_0987_@bL',
-        }),
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          // Ballys Colombo only; empty for every other location.
+          ...await CrmRequestSigner.headersFor('POST', uri, body),
+        },
+        body: body,
       );
     } catch (e) {
       throw NetworkException('Could not refresh session: $e');
     }
     print('API response for Login (token refresh): ${response.statusCode} ${response.body}');
+
+    // Ballys Colombo: the request itself was refused (signature, clock skew,
+    // or Login's 10-a-minute rate limit), not the credentials. Returning null
+    // would log the user out, so throw and let them retry instead.
+    final hmacRejection = CrmRequestSigner.rejectionMessage(response);
+    if (hmacRejection != null) {
+      throw ApiException(
+        'Request rejected by server: $hmacRejection',
+        statusCode: response.statusCode,
+      );
+    }
+    if (response.statusCode == 429 && await CrmRequestSigner.isRequired()) {
+      throw ApiException(
+        'Too many login attempts. Please wait a minute and try again.',
+        statusCode: 429,
+      );
+    }
 
     if (response.statusCode >= 500) {
       throw ServerException(

@@ -44,6 +44,8 @@ dependencies:
   go_router: ^16.2.0
   flutter_bloc: ^9.1.1
   http: ^1.5.0
+  # HMAC-SHA256 signing for the Ballys Colombo CRM API (CrmRequestSigner).
+  crypto: ^3.0.6
   equatable: ^2.0.7
   flutter_riverpod: ^2.6.1
   intl: ^0.20.2

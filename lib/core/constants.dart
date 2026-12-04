@@ -10,7 +10,7 @@ static const laravelAPIbaseUrl = "https://gift.myanalytics.lk/api";
   // VersionCheckService.checkVersion). Ballys is the default when no
   // property has been selected yet.
   static const versionCheckUrl =
-      "https://api.ballyscolombo.com/api/Ballys/ApiVersion_CRM";
+      "https://api.myanalytics.lk/api/Ballys/ApiVersion_CRM";
   static const bellagioVersionCheckUrl =
       "https://bty.world/api/Bellagio/CRM/ApiVersion_CRM";
   

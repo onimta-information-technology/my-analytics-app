@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../services/api_service.dart';
+import '../services/crm_request_signer.dart';
 import '../services/token_manager.dart';
 import '../../models/user_model.dart';
 
@@ -337,28 +338,115 @@ Future<bool> deleteAccount() async {
     return false;
   }
 }
+/// The Ballys Colombo CRM API. WhatsApp OTPs go through it whatever the
+/// current location is.
+static const String _colomboCrmBaseUrl =
+    'https://api.myanalytics.lk/api/Ballys/CRM';
+
+/// Colombo token used only for WhatsApp OTPs sent from another location.
+/// Held in memory, never in storage, where it would replace the current
+/// location's own token.
+static String? _otpColomboToken;
+static DateTime? _otpColomboTokenExpiry;
+
 Future<bool> sendOtpWhatsApp(String mobileNumber, String otp) async {
   try {
-    // await apiService.post('send-whatsapp', {
-    //   "Mobile_No": mobileNumber,
-    //   "OTP": otp,
-    // });
     print("hello $mobileNumber");
-const String url =
-        'https://api.ballyscolombo.com/api/Ballys/CRM/send-whatsapp';
+    final uri = Uri.parse('$_colomboCrmBaseUrl/send-whatsapp');
+    // Encoded once: the signature hashes these exact bytes.
+    final body = jsonEncode({
+      "Mobile_No": mobileNumber,
+      "OTP": otp,
+    });
 
-     final response = await http.post(
-      Uri.parse(url),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        "Mobile_No": mobileNumber,
-        "OTP": otp,
-      }),
+    // Always the Colombo server, so always signed — with a fresh nonce on
+    // every send, the retry included.
+    Future<http.Response> send(String? token) => http.post(
+      uri,
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+        ...CrmRequestSigner.sign('POST', uri, body),
+      },
+      body: body,
     ).timeout(const Duration(seconds: 10));
+
+    // Colombo wants a bearer token on everything but Login. On a Colombo
+    // session that is the session's own token; any other location's token is
+    // for its own server, so a separate Colombo login supplies one.
+    final isColombo = await CrmRequestSigner.isRequired();
+    final tokens = TokenManager(storage);
+
+    String? token;
+    if (isColombo) {
+      token = await tokens.getAccessToken();
+      if (token == null || token.isEmpty) token = await tokens.refreshToken();
+    } else {
+      token = await _colomboOtpToken();
+    }
+
+    var response = await send(token);
+    if (response.statusCode == 401 &&
+        CrmRequestSigner.rejectionMessage(response) == null) {
+      final fresh = isColombo
+          ? await tokens.refreshAfterFailure(token)
+          : await _colomboOtpToken(forceRefresh: true);
+      if (fresh != null && fresh.isNotEmpty) response = await send(fresh);
+    }
+    print('WhatsApp OTP response: ${response.statusCode} ${response.body}');
     return response.statusCode >= 200 && response.statusCode < 300;
   } catch (e) {
     print('WhatsApp OTP send error: $e');
     return false;
   }
+}
+
+/// A Colombo bearer token for sending WhatsApp OTPs from a non-Colombo
+/// location. Reused until shortly before it expires; [forceRefresh] logs in
+/// again, for when the server refused the cached one. Null when no token
+/// could be had.
+Future<String?> _colomboOtpToken({bool forceRefresh = false}) async {
+  final cached = _otpColomboToken;
+  final expiry = _otpColomboTokenExpiry;
+  if (!forceRefresh &&
+      cached != null &&
+      expiry != null &&
+      DateTime.now().isBefore(expiry)) {
+    return cached;
+  }
+
+  _otpColomboToken = null;
+  _otpColomboTokenExpiry = null;
+
+  final uri = Uri.parse('$_colomboCrmBaseUrl/Login');
+  final body = TokenManager.loginBody;
+  final response = await http.post(
+    uri,
+    headers: {
+      'Content-Type': 'application/json',
+      ...CrmRequestSigner.sign('POST', uri, body),
+    },
+    body: body,
+  ).timeout(const Duration(seconds: 10));
+
+  if (response.statusCode != 200) {
+    print('Colombo login for WhatsApp OTP failed: '
+        '${response.statusCode} ${response.body}');
+    return null;
+  }
+
+  final data = jsonDecode(response.body);
+  final tokenData = data is Map ? data['Token'] : null;
+  final token = tokenData is Map ? tokenData['access_token'] as String? : null;
+  if (token == null || token.isEmpty) return null;
+
+  // expires_in is in seconds (3600 today). Drop it a minute early so a token
+  // about to lapse is not sent.
+  final expiresIn = tokenData['expires_in'];
+  final lifetime = expiresIn is num ? expiresIn.toInt() : 3600;
+  _otpColomboToken = token;
+  _otpColomboTokenExpiry =
+      DateTime.now().add(Duration(seconds: lifetime > 60 ? lifetime - 60 : 0));
+  return token;
 }
 }

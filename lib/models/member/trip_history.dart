@@ -122,37 +122,38 @@ class TripHistory {
   factory TripHistory.fromJson(Map<String, dynamic> json) {
     return TripHistory(
       consecutiveDates: _parseToDouble(json['ConsecutiveDates']),
-      arrivalDate: json['ArrivalDate'],
-      departureDate: json['DepartureDate'],
-      tripDrop: json['Trip_Drop'],
-      tripCashOut: json['Trip_CashOut'],
-      tripResult: json['Trip_Result'],
-      tripCommission: json['Trip_Commission'],
-      tripActDrop: json['Trip_ActDrop'],
-      tripTotalCoupon: json['Trip_TotalCoupon'],
-      tripHour: json['Trip_Hour'],
-      tripMinutes: json['Trip_Minutes'],
+      arrivalDate: json['ArrivalDate'] ?? '',
+      departureDate: json['DepartureDate'] ?? '',
+      tripDrop: _parseToDouble(json['Trip_Drop']),
+      tripCashOut: _parseToDouble(json['Trip_CashOut']),
+      tripResult: _parseToDouble(json['Trip_Result']),
+      tripCommission: _parseToDouble(json['Trip_Commission']),
+      tripActDrop: _parseToDouble(json['Trip_ActDrop']),
+      tripTotalCoupon: _parseToDouble(json['Trip_TotalCoupon']),
+      tripHour: _parseToDouble(json['Trip_Hour']),
+      tripMinutes: _parseToDouble(json['Trip_Minutes']),
       dtlDesc:
           (json['DTL_desc'] != null && json['DTL_desc'].toString().isNotEmpty)
           ? (jsonDecode(json['DTL_desc']) as List)
                 .map((e) => DTLDesc.fromJson(e))
                 .toList()
           : [],
-      fbCost: json['FB_Cost'],
-      atCost: json['AT_Cost'],
-      transportCost: json['tP_Cost'],
-      htcost: json['HT_Cost'],
-      dtlM: json['DTL_M'],
-      adtM: json['ADT_M'],
-      ttlm: json['TTL_M'],
-      attm: json['ATT_M'],
+      fbCost: _parseToDouble(json['FB_Cost']),
+      atCost: _parseToDouble(json['AT_Cost']),
+      transportCost: _parseToDouble(json['tP_Cost']),
+      htcost: _parseToDouble(json['HT_Cost']),
+      dtlM: _parseToDouble(json['DTL_M']),
+      adtM: _parseToDouble(json['ADT_M']),
+      ttlm: _parseToDouble(json['TTL_M']),
+      attm: _parseToDouble(json['ATT_M']),
       exGift: (json['Ex_Gift'] != null && json['Ex_Gift'].toString().isNotEmpty)
           ? (jsonDecode(json['Ex_Gift']) as List)
                 .map((e) => ExGift.fromJson(e))
                 .toList()
           : [],
 
-      totTripCost: json['Tot_TripCost'],
+      // GetVisitFrequency2 does not return Tot_TripCost; a missing key is 0.
+      totTripCost: _parseToDouble(json['Tot_TripCost']),
     );
   }
 
@@ -180,8 +181,9 @@ class TripHistory {
       'ADT_M': adtM,
       'TTL_M': ttlm,
       'ATT_M': attm,
-      'Ex_Gift': exGift,
-      jsonEncode(exGift.map((e) => e.toJson()).toList()): null,
+      'Ex_Gift': exGift.isNotEmpty
+          ? jsonEncode(exGift.map((e) => e.toJson()).toList())
+          : null,
       'Tot_TripCost' :totTripCost,
     };
   }

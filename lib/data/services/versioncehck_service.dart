@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:ballys_reservation_app/core/constants.dart';
+import 'package:ballys_reservation_app/data/services/crm_request_signer.dart';
 import 'package:ballys_reservation_app/data/services/token_manager.dart';
 import 'package:ballys_reservation_app/utils/device_id.dart';
 import 'package:ballys_reservation_app/utils/secure_storage.dart';
@@ -34,15 +35,21 @@ class VersionCheckService {
   ) async {
     final tokenManager = TokenManager(SecureStorage.instance);
 
-    Future<http.Response> send(String? token) => http
+    final uri = Uri.parse(url);
+    // Encoded once: the Ballys Colombo signature hashes these exact bytes.
+    final body = json.encode(payload);
+
+    Future<http.Response> send(String? token) async => http
         .post(
-          Uri.parse(url),
+          uri,
           headers: {
             'Content-Type': 'application/json',
             if (token != null && token.isNotEmpty)
               'Authorization': 'Bearer $token',
+            // Ballys Colombo only; a fresh nonce on every send, retry included.
+            ...await CrmRequestSigner.headersFor('POST', uri, body),
           },
-          body: json.encode(payload),
+          body: body,
         )
         .timeout(
           const Duration(seconds: 10),

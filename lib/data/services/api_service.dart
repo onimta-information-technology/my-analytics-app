@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:ballys_reservation_app/core/exceptions.dart';
+import 'package:ballys_reservation_app/data/services/crm_request_signer.dart';
 import 'package:ballys_reservation_app/data/services/token_manager.dart';
 import 'package:ballys_reservation_app/utils/storage_util.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -227,11 +228,14 @@ print('API response for $endpoint: ${response.body}');
   ) async {
     final baseUrl = await StorageUtil.getCurrentApiUrl() ?? '';
     if (baseUrl.isEmpty) throw MissingApiUrlException();
+    final uri = Uri.parse('$baseUrl/$endpoint');
     return http.get(
-      Uri.parse('$baseUrl/$endpoint'),
+      uri,
       headers: {
         'Content-Type': 'application/json',
         if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+        // Ballys Colombo only; empty for every other location.
+        ...await CrmRequestSigner.headersFor('GET', uri),
       },
     );
   }
@@ -244,13 +248,18 @@ print('API response for $endpoint: ${response.body}');
   ) async {
     final baseUrl = await StorageUtil.getCurrentApiUrl() ?? '';
     if (baseUrl.isEmpty) throw MissingApiUrlException();
+    final uri = Uri.parse('$baseUrl/$endpoint');
+    // Encoded once: the signature hashes these exact bytes.
+    final encodedBody = jsonEncode(body);
     return http.post(
-      Uri.parse('$baseUrl/$endpoint'),
+      uri,
       headers: {
         'Content-Type': 'application/json',
         if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+        // Ballys Colombo only; empty for every other location.
+        ...await CrmRequestSigner.headersFor('POST', uri, encodedBody),
       },
-      body: jsonEncode(body),
+      body: encodedBody,
     );
   }
 
@@ -260,6 +269,15 @@ print('API response for $endpoint: ${response.body}');
   ///   - HTTP 401 Unauthorized
   ///   - HTTP 406 with `{ "status": "erorr"/"error", "statusMsg": "...invalid token..." }`
 bool _isAuthFailure(http.Response response) {
+  // Ballys Colombo's HMAC filter also answers 401, but a bad signature or a
+  // device clock that is off is not a bad token: refreshing would not help,
+  // and treating it as one would log the user out.
+  final hmacRejection = CrmRequestSigner.rejectionMessage(response);
+  if (hmacRejection != null) {
+    print('API request rejected by HMAC filter: $hmacRejection');
+    return false;
+  }
+
   if (response.statusCode == 401) return true;
 
   try {

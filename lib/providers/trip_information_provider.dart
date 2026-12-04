@@ -24,7 +24,8 @@ class TripHistoryNotifier extends StateNotifier<List<TripHistory>> {
         playerId: playerId,
       );
       state = tripHistory;
-    } catch (e) {
+    } catch (e, st) {
+      print('TripHistoryNotifier: failed to load trip history: $e\n$st');
       state = [];
     }
   }
@@ -40,7 +41,8 @@ class TripHistoryNotifier extends StateNotifier<List<TripHistory>> {
         playerId: playerId,
       );
       state = tripHistory;
-    } catch (e) {
+    } catch (e, st) {
+      print('TripHistoryNotifier: failed to load trip history: $e\n$st');
       state = [];
     }
   }

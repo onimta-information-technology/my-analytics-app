@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Ballys Colombo CRM API key + HMAC secret
+lib/core/crm_api_keys.dart

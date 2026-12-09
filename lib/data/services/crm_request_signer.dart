@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:ballys_reservation_app/core/crm_api_keys.dart';
+import 'package:ballys_reservation_app/core/crm_api_credentials.dart';
 import 'package:ballys_reservation_app/utils/storage_util.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -72,8 +72,9 @@ class CrmRequestSigner {
     // form is what the server signs, so these must be used as they are.
     final path = uri.path.isEmpty ? '/' : uri.path;
     final query = uri.query.isEmpty ? '' : '?${uri.query}';
-    final bodyHash =
-        body.isEmpty ? '' : sha256.convert(utf8.encode(body)).toString();
+    final bodyHash = body.isEmpty
+        ? ''
+        : sha256.convert(utf8.encode(body)).toString();
 
     final canonical = [
       method.toUpperCase(),
@@ -83,12 +84,13 @@ class CrmRequestSigner {
       nonce,
       bodyHash,
     ].join('\n');
-    final signature = Hmac(sha256, utf8.encode(kBallysColomboHmacSecret))
-        .convert(utf8.encode(canonical))
-        .toString();
+    final signature = Hmac(
+      sha256,
+      utf8.encode(CrmApiCredentials.hmacSecret),
+    ).convert(utf8.encode(canonical)).toString();
 
     return {
-      'X-Api-Key': kBallysColomboApiKey,
+      'X-Api-Key': CrmApiCredentials.apiKey,
       'X-Timestamp': timestamp,
       'X-Nonce': nonce,
       'X-Signature': signature,
